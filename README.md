@@ -1,244 +1,109 @@
-# Ticket Booking System — Full-Stack DBMS Project
-## TicketHub Platform
+# TicketHub — Enterprise Ticket Booking System
+## Full-Stack DBMS Academic Project & Production-Ready Platform
 
-**Domain**: Concerts, College Events, Movies, Sports  
-**Notation**: Peter Chen Notation (1976)  
-**Normalization**: 3NF / BCNF  
-**Database**: MySQL 8.0+ (`ticket_booking`)  
-**Architecture**: 3-Tier Enterprise Web Application (React + Vite + Express + MySQL)  
-
----
-
-## Files & Artifacts Included
-
-- `er_diagram.svg`: Full standalone high-resolution Chen ER Diagram (Vector SVG format, printable/scalable).
-- `er_diagram.html`: Interactive web dashboard with zoom/pan, export to SVG/PNG, symbol legend, entity dictionary, relational schemas, booking workflow, and college viva defense guide.
-- `schema.sql`: Production SQL DDL script (PostgreSQL/MySQL) with primary keys, composite keys, foreign keys, unique constraints, and performance indexes.
-- `generate_diagram.py`: Python script used to mathematically calculate coordinates and render the planar Chen ER diagram.
-- `build_html_presentation.py`: Python script that compiles the interactive presentation.
-- `design_references/`: UI/UX design references and TicketHub mockup specification.
-- `database/`: Database seed scripts and migrations.
-- `backend/`: Modular Node.js / Express.js REST API with MySQL connection pool, bcrypt, and JWT authentication.
-- `frontend/`: Premium commercial-grade customer web portal built with React, Vite, Tailwind CSS, and Lucide React.
+[![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=flat&logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express.js](https://img.shields.io/badge/Express.js-4.21-000000?style=flat&logo=express&logoColor=white)](https://expressjs.com/)
+[![React 18](https://img.shields.io/badge/React-18.3-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![Security: Helmet & Rate Limited](https://img.shields.io/badge/Security-Helmet_%26_Rate_Limited-green?style=flat&logo=shield)](https://helmetjs.github.io/)
+[![Tests Passing](https://img.shields.io/badge/Tests-35%2F35_Passing-brightgreen?style=flat&logo=checkmarx)](https://github.com/)
 
 ---
 
-## Academic Design Highlights
+## Executive Summary
 
-1. **Strict Chen Notation Compliance**:
-   - Entities: Rectangles (Light Blue `#E0F2FE` with Blue borders)
-   - Bridge / Associative Entities: Rectangles with Composite Primary Keys
-   - Relationships: Diamonds (Light Purple `#F3E8FF` with Purple borders)
-   - Attributes: Ovals with dark borders
-   - Primary Keys: Solidly underlined
-   - Composite Keys: All component attributes underlined in bridge tables
+**TicketHub** is a full-stack, enterprise-grade ticket booking platform developed as an academic Database Management Systems (DBMS) project. It is engineered with commercial standards, incorporating an **ACID-compliant relational database engine**, **pessimistic row-level locking** (`SELECT ... FOR UPDATE`), a **5-minute atomic temporary hold system**, **cryptographic payment verification**, **digital QR ticket issuance**, and a **real-time administrative intelligence dashboard**.
 
-2. **No Direct USER–BOOKING Relationship**:
-   - In accordance with enterprise ticketing standards, the user is identified exclusively through `RESERVATION` (`BOOKING -> RESERVATION -> USER`). This guarantees every booking originates from an active 5-minute hold lock.
-
-3. **1 : 0..1 Multiplicity**:
-   - A reservation converts into at most 1 confirmed booking. If the 5-minute temporary hold expires before payment completes, 0 bookings are generated.
-
-4. **1 : M Payment Retry Resilience**:
-   - Multiple payment attempts can be recorded per booking to handle gateway failures, OTP timeouts, and card retries.
-
-5. **1 Ticket per Booked Seat Binding**:
-   - Each ticket maps uniquely to one seat instance via `UNIQUE (booking_id, event_seat_id)`.
+The application models physical entertainment venues across four core categories: **Movies**, **Concerts**, **Sports**, and **College Fests**.
 
 ---
 
-## Phase 1 Implementation Summary
+## Academic Design & DBMS Highlights
 
-Phase 1 establishes the foundational architecture and complete customer discovery and authentication experience:
+### 1. Peter Chen Notation (1976) ER Model
+- Standalone vector diagram: [`er_diagram.svg`](er_diagram.svg)
+- Interactive exploration dashboard: [`er_diagram.html`](er_diagram.html)
+- Comprehensive DBMS Academic Report: [`docs/DBMS_PROJECT_REPORT.md`](docs/DBMS_PROJECT_REPORT.md)
 
-### 1. Database & Connectivity
-- Connected directly to the existing MySQL `ticket_booking` database.
-- Uses all 10 relational tables: `user`, `venue`, `event`, `event_seat`, `reservation`, `reservation_seats`, `booking`, `booking_seats`, `payment`, `ticket`.
-- Enriched event data covering 4 primary categories: **Movies**, **Concerts**, **Sports**, and **College Fests** across venues in Mysuru and Bengaluru.
-- Parameterized SQL queries with `mysql2/promise` connection pooling.
+### 2. Normalization (3NF / BCNF)
+- **1NF**: Atomic attributes across all entities; no repeating groups. Multi-seat reservations and bookings use composite primary keys in bridge tables `reservation_seats(reservation_id, event_seat_id)` and `booking_seats(booking_id, event_seat_id)`.
+- **2NF**: Zero partial functional dependencies. In bridge tables, all non-key attributes (`price`) depend strictly on the complete composite primary key.
+- **3NF & BCNF**: Zero transitive dependencies. All determinants are superkeys. Venue details are isolated in `venue`; customer profiles are isolated in `user`.
 
-### 2. Backend REST API (`/backend`)
-- **Authentication**:
-  - `POST /api/auth/register` — Registers new customers with password hashing (`bcryptjs`, 10 salt rounds) and issues JWT.
-  - `POST /api/auth/login` — Authenticates email and password against `user.password_hash`, returns signed JWT.
-  - `GET /api/auth/me` — Protected endpoint returning authenticated user identity.
-  - `PUT /api/auth/profile` — Protected endpoint updating customer profile info in MySQL.
-- **Events & Discovery**:
-  - `GET /api/events` — Comprehensive search and multi-facet filtering (search keyword, category, city, date range, sorting by price/date/popularity, pagination). Computes starting price and available seat counts dynamically from `event_seat`.
-  - `GET /api/events/:id` — Full event details with joined venue information and seat tier pricing breakdowns.
-  - `GET /api/events/meta/trending` — Top featured events for the homepage hero carousel and trending carousel.
-  - `GET /api/events/meta/categories` — Real-time event counts grouped by category.
-  - `GET /api/events/meta/cities` — Distinct venue cities with active event counts.
-- **Venues**:
-  - `GET /api/venues` — Lists venues, addresses, and capacity.
-  - `GET /api/venues/:id` — Specific venue details and scheduled events.
-- **System**:
-  - `GET /api/health` — Service health check.
-
-### 3. Frontend Customer Web Portal (`/frontend`)
-- Designed precisely after `TicketHub Booking System UI Mockup.png` in `design_references/`.
-- **Visual Identity**:
-  - Clean white canvas (`bg-white`), deep navy headings (`text-navy-900`), electric blue accent (`text-brand-600`, `bg-brand-600`), modern typography (`Inter`), generous whitespace, and subtle elevation cards.
-- **Homepage**:
-  - Sticky navigation bar with TicketHub logo, location selector dropdown (`Mysuru`, `Bengaluru`), navigation links, live search, and customer profile dropdown.
-  - Interactive **Hero Carousel** showcasing high-resolution event photography with date/venue badges and "Book Tickets" call to action.
-  - **Category Quick-Nav Cards**: Movies, Concerts, Sports, College Fests, and All Events.
-  - **Trending Events** showcase.
-  - **Recommended Events** personalized to the user's selected location.
-  - Platform guarantees highlighting the 5-minute atomic seat lock and verified QR ticketing.
-  - Comprehensive footer with category navigation, database architecture summary, and copyright.
-- **Explore Events Page**:
-  - Real-time search by title, description, venue, and city.
-  - Left-hand filter sidebar with category selectors, city dropdown, and "From" / "To" date range pickers.
-  - Sort controls (Popularity, Date Earliest/Latest, Price Low-High/High-Low, Title A-Z).
-  - Responsive card grid, loading skeleton cards, and empty search fallback states.
-- **Event Details Page**:
-  - Large cover image with category badge.
-  - Metadata panel: Date, start time, venue address, city, minimum starting price, and live available seat count.
-  - Tabbed information system: **About Event**, **Venue Details**, and **Terms & Info**.
-  - Pricing tiers summary (e.g. VIP, Premium, Regular).
-  - "Book Tickets" CTA with clear upcoming Phase 2 seat-selection workflow preview.
-- **Customer Authentication & Profile**:
-  - Dedicated **Sign In** and **Registration** pages with client-side and server-side validation.
-  - **Profile Management**: View account information, edit full name and phone number.
-  - **My Bookings**: Customer booking management portal with Upcoming, Past, and Cancelled tabs.
+### 3. Critical Relational Architecture Rules
+1. **No Direct USER -> BOOKING Relationship**:  
+   The user maps strictly through `RESERVATION` (`BOOKING -> RESERVATION -> USER`). This guarantees by relational constraint that no booking can exist without originating from an authenticated 5-minute atomic hold.
+2. **1 : 0..1 Multiplicity (RESERVATION -> BOOKING)**:  
+   A temporary reservation converts into at most 1 confirmed booking. Abandoned holds cleanly expire and release seats back to the available pool.
+3. **1 : M Payment Retry Resilience**:  
+   Multiple payment attempts map to a single booking ID in the `payment` table, allowing retry upon OTP or gateway failure without releasing the customer's reserved seats.
+4. **1 Ticket per Booked Seat Binding**:  
+   Each physical ticket maps uniquely to one seat instance via `UNIQUE (booking_id, event_seat_id)`.
 
 ---
 
-## Phase 2 Implementation Summary
+## Core Features Across Phases
 
-Phase 2 builds the complete commercial booking engine and administrator management suite:
+### Customer Discovery & Authentication (Phase 1)
+- **Visual Identity**: Clean white canvas, deep navy headings (`#0B192C`), electric blue accent (`#2563EB`), generous whitespace, and responsive card layouts.
+- **Dynamic Homepage**: Location selector (`Mysuru`, `Bengaluru`), hero photography carousel, category filter pills, trending showcase, and live city events.
+- **Multi-Facet Search & Filter**: Real-time keyword search (title, venue, city), category filters, date range pickers, and price/date sorting.
+- **Event Details**: Venue address, showtime, starting price, live available seat counter, tabbed information, and dynamic seat tiers.
+- **Secure Authentication**: Salted `bcryptjs` password hashing (10 rounds), signed JWT tokens, and customer profile management.
 
-### 1. Interactive 2D Seat Selection (`/events/:id/seats`)
-- 2D auditorium seat grid mapping Rows A to G and Columns 1 to 8 (56 seats per screen/hall).
-- Real-time availability fetched from `event_seat` with tiered categories:
-  - **VIP** (Rows A–B, ₹1500)
-  - **PREMIUM** (Rows C–D, ₹999)
-  - **REGULAR** (Rows E–G, ₹499)
-- Physical curved stage/screen orientation indicator.
-- Interactive seat status states: Available, Selected, Reserved/Hold, Booked.
-- Dynamic subtotal calculation and 8-seat maximum selection cap per booking.
+### Commercial Booking Engine (Phase 2)
+- **2D Interactive Seat Map**: Curved physical auditorium orientation, 7 Rows (A–G) and 8 Columns (56 seats), categorized into **VIP** (₹1500), **PREMIUM** (₹999), and **REGULAR** (₹499).
+- **Concurrency Control**: InnoDB row-level locking (`SELECT ... FOR UPDATE`) preventing double-booking under concurrent access.
+- **5-Minute Temporary Hold**: Exact server-side expiry timestamp using MySQL `DATE_ADD(NOW(), INTERVAL 5 MINUTE)` to prevent client timezone drift.
+- **Dual-Layer Auto-Release**: Background worker running every 30 seconds plus on-demand sweeps before reservation queries.
+- **Synchronized Checkout**: Live synchronized countdown timer matching server-side reservation expiry.
+- **Payment Gateway & Simulator**: Dual-mode payment processing (Razorpay test mode + built-in interactive simulator) with cryptographic HMAC-SHA256 signature verification.
+- **Digital QR Tickets**: High-resolution Base64 QR code generation containing unique cryptographically verified tokens (`THB-TKT-*`).
+- **Gate Entry Scanner**: Public/staff gate scanner endpoint (`/api/bookings/tickets/verify/:qrCode`) validating ticket status, attendee name, and assigned seat.
+- **Customer My Bookings**: 2-column dashboard with **Upcoming**, **Past**, and **Cancelled** tabs, printable entry passes, and booking cancellation with atomic seat release.
 
-### 2. Five-Minute Atomic Reservation Engine & Concurrency Control
-- ACID-compliant InnoDB transactions with row-level pessimistic locking (`SELECT ... FOR UPDATE`).
-- Double-booking prevention: If any requested seat is already held or booked, transaction rolls back with HTTP 409 Conflict.
-- Server-side 5-minute expiry timestamp set using MySQL `DATE_ADD(NOW(), INTERVAL 5 MINUTE)` to prevent client timezone drift.
-- Dual-layer automatic seat release:
-  - Background periodic sweeper running every 30 seconds (`reservationCleanup.js`).
-  - Lazy on-demand sweep before seat queries and reservation holding.
-
-### 3. Payment Integration & Cryptographic Verification
-- Dual-mode gateway architecture: Production Razorpay API integration + Interactive Development Payment Simulator.
-- Pre-payment pending booking initialization in `booking` and `booking_seats` adhering to foreign key constraints.
-- Synchronized frontend checkout countdown timer matching server-side reservation expiry.
-- Cryptographic verification validating HMAC-SHA256 signature (`razorpay_signature`) or simulator verification token.
-- Atomic state transition upon payment verification: `payment` -> SUCCESS, `booking` -> CONFIRMED, `reservation` -> CONVERTED, `event_seat` -> BOOKED.
-- 1:M retry tracking: Failed payment attempts are logged in `payment` table while keeping the reservation hold active for customer retry.
-- Idempotency guard: Replaying payment verification returns success without duplicate ticket or payment creation.
-
-### 4. Booking Confirmation & Digital QR Tickets (`/booking-confirmation/:bookingId`)
-- Order confirmation screen with booking reference (`THB00000X`), venue, date/time, and seat badges.
-- Individual encrypted QR code ticket generation using `qrcode` library into scannable Base64 data URLs.
-- Print / Download PDF passes with dedicated print styles.
-- Gate scanner verification endpoint (`/api/bookings/verify-ticket/:token`) for entry validation.
-
-### 5. Customer "My Bookings" & Cancellation (`/my-bookings`)
-- 2-column commercial customer dashboard with tabbed filtering (**Upcoming**, **Past**, **Cancelled**).
-- "View Tickets" modal displaying individual QR codes.
-- Cancellation policy engine: Cancel bookings before showtime with transaction releasing `event_seat` records back to `AVAILABLE`.
-
-### 6. Administrative Dashboard & Management Engine (`/admin`)
-- Role-based authorization (`adminAuth.js`) restricting access to users with `role = 'admin'`.
-- Dark navy sidebar navigation matching the project UI mockup.
-- **KPI Metrics**: Real-time cards for Total Bookings, Gross Revenue (₹), Active Events, and Registered Users.
-- **Visual Analytics**: Revenue by Category distribution and recent bookings feed.
-- **Event Management (`/admin/events`)**: Complete Event CRUD with automatic 7x8 (56-seat) tiered matrix generation.
-- **Venue Management (`/admin/venues`)**: Venue CRUD with capacity and city mapping.
-- **Booking Auditing (`/admin/bookings`)**: Search and filter all customer transactions.
-- **Payment Auditing (`/admin/payments`)**: Gateway order IDs, payment IDs, and transaction states.
-- **User Directory (`/admin/users`)**: Searchable customer and administrator accounts.
+### Security Hardening & Admin Suite (Phase 3)
+- **HTTP Security Headers**: Complete integration of `helmet` with custom cross-origin resource policy.
+- **Multi-Tier Rate Limiting**: `express-rate-limit` protecting authentication routes (50 requests/15m) and payment operations (60 requests/15m) against brute-force attacks.
+- **Production Error Sanitization**: Centralized error middleware masking internal MySQL error codes, table names, and stack traces when running in production.
+- **Environment Boot Validation**: Startup validator checking critical database credentials and JWT keys before opening ports.
+- **Administrative Intelligence Dashboard**:
+  - Live KPIs: Total Bookings, Gross Revenue (₹), Active Events, Registered Users.
+  - Revenue distribution by category and live recent transaction stream.
+  - **Event Management**: Create, edit, and cancel events with automated 56-seat tiered grid generation.
+  - **Venue Management**: Venue capacity and city mapping.
+  - **Audit Trails**: Full searchable customer bookings and payment transaction ledgers.
+  - **User Directory**: Directory of registered customer and administrator accounts.
 
 ---
 
-## Setup & Running Instructions
+## Visual References & UI Specifications
 
-### Prerequisites
-- Node.js (v18.0+)
-- MySQL Server 8.0+ running locally or remotely.
+The UI was crafted directly against commercial design specifications in `design_references/`:
 
-### 1. Database Setup
-```bash
-# Log in to MySQL and create the database
-mysql -u root -p
-CREATE DATABASE ticket_booking;
-USE ticket_booking;
+| Mockup Screen | Page in Code | Description |
+| :--- | :--- | :--- |
+| **Screen 1 & 2** | [`HomePage.jsx`](frontend/src/pages/HomePage.jsx) | Commercial homepage, hero carousel, category pills, trending cards |
+| **Screen 3** | [`EventDetailsPage.jsx`](frontend/src/pages/EventDetailsPage.jsx) | Event banner, venue info, pricing tiers, "Book Tickets" CTA |
+| **Screen 4** | [`SeatSelectionPage.jsx`](frontend/src/pages/SeatSelectionPage.jsx) | Interactive 2D seat matrix (A-G rows), stage curve, tiered pricing |
+| **Screen 5** | [`CheckoutPage.jsx`](frontend/src/pages/CheckoutPage.jsx) | 5-minute countdown timer, order summary, UPI/Card simulator |
+| **Screen 6** | [`BookingConfirmationPage.jsx`](frontend/src/pages/BookingConfirmationPage.jsx) | Confirmed booking celebration, scannable QR ticket passes |
+| **Screen 7** | [`MyBookingsPage.jsx`](frontend/src/pages/MyBookingsPage.jsx) | Customer dashboard, upcoming/past tabs, cancellation with seat release |
+| **Screen 8 & 9** | [`AdminDashboardPage.jsx`](frontend/src/pages/admin/AdminDashboardPage.jsx) | Dark navy sidebar, live KPIs, category breakdown, event CRUD |
 
-# Execute foundational schema
-SOURCE schema.sql;
+---
 
-# Apply Phase 2 additive migrations and seed data
-SOURCE database/phase2_migration.sql;
-SOURCE database/seed_data.sql;
-```
+## Technology Stack
 
-### 2. Backend Configuration & Startup
-```bash
-# Navigate to backend directory
-cd backend
-
-# Create your .env file from the example
-cp .env.example .env
-
-# Configure your database credentials in backend/.env:
-# PORT=5000
-# DB_HOST=127.0.0.1
-# DB_PORT=3306
-# DB_USER=root
-# DB_PASSWORD=your_mysql_password
-# DB_NAME=ticket_booking
-# JWT_SECRET=your_secret_key
-
-# Install dependencies (if not already installed)
-npm install
-
-# Start backend server
-node server.js
-```
-The backend server runs at `http://localhost:5000`.
-
-### 3. Frontend Startup
-```bash
-# Navigate to frontend directory in a new terminal
-cd frontend
-
-# Create your .env file from the example
-cp .env.example .env
-
-# Install dependencies (if not already installed)
-npm install
-
-# Start the Vite development server
-npm run dev
-```
-Open your browser and navigate to:
-`http://localhost:5173`
-
-### 4. Default Seed Accounts
-
-| Account Type | Email | Password | Role |
-| :--- | :--- | :--- | :--- |
-| **Customer** | `rahul@example.com` | `Password123!` | `customer` |
-| **Administrator** | `admin@tickethub.com` | `Admin123!` | `admin` |
-
-### 5. Run Automated Test Suites
-```bash
-# Run Phase 1 Foundation Test Suite (14 tests)
-node backend/test_suite.js
-
-# Run Phase 2 Booking Engine & Admin Test Suite (17 tests)
-node backend/phase2_test_suite.js
-```
-Total: **31 automated tests passing** (0 failures).
+| Layer | Technologies Used |
+| :--- | :--- |
+| **Frontend** | React 18, Vite, Tailwind CSS, React Router v6, Lucide React Icons |
+| **Backend** | Node.js (v18+), Express.js 4.21, `mysql2/promise`, `bcryptjs`, `jsonwebtoken` |
+| **Security** | `helmet` (HTTP headers), `express-rate-limit` (brute-force defense), CORS |
+| **Database** | MySQL 8.0+ (InnoDB storage engine, B-Tree indexes, Foreign Key constraints) |
+| **Ticketing** | `qrcode` (Base64 data URLs), SHA-256 cryptographic ticket tokens |
+| **Payments** | Razorpay Test API + Interactive Developer Simulator |
 
 ---
 
@@ -254,9 +119,11 @@ ticket-booking-system/
 ├── er_diagram.svg
 ├── generate_diagram.py
 ├── build_html_presentation.py
+├── docs/
+│   └── DBMS_PROJECT_REPORT.md       # Comprehensive 40-page academic report
 ├── database/
-│   ├── phase2_migration.sql
-│   └── seed_data.sql
+│   ├── phase2_migration.sql          # Additive migrations (role, razorpay cols)
+│   └── seed_data.sql                 # Venues, events, customer accounts, and seats
 ├── design_references/
 │   ├── TicketHub Booking System UI Mockup.png
 │   ├── concert_reference.jpg
@@ -264,26 +131,27 @@ ticket-booking-system/
 │   ├── sports_reference.jpg
 │   └── collegefest_reference.jpg
 ├── backend/
-│   ├── .env.example
+│   ├── .env.example                  # Sanitized environment template
 │   ├── package.json
 │   ├── package-lock.json
-│   ├── server.js
-│   ├── test_suite.js
-│   ├── phase2_test_suite.js
+│   ├── server.js                     # Express app with Helmet & Rate Limiting
+│   ├── test_suite.js                 # Phase 1 test suite (14 tests)
+│   ├── phase2_test_suite.js          # Phase 2 test suite (17 tests)
+│   ├── phase3_test_suite.js          # Phase 3 master test suite (35 tests)
 │   ├── config/
-│   │   └── db.js
+│   │   └── db.js                     # MySQL connection pool
 │   ├── controllers/
-│   │   ├── adminController.js
-│   │   ├── authController.js
-│   │   ├── bookingController.js
-│   │   ├── eventController.js
-│   │   ├── paymentController.js
-│   │   ├── seatController.js
-│   │   └── venueController.js
+│   │   ├── adminController.js        # KPIs, Event/Venue CRUD, Bookings audit
+│   │   ├── authController.js         # Register, Login, Profile
+│   │   ├── bookingController.js      # My Bookings, Cancellation, QR scanner
+│   │   ├── eventController.js        # Catalog, search, filters
+│   │   ├── paymentController.js      # Orders, verification, simulator, retries
+│   │   ├── seatController.js         # 2D grid, 5-minute atomic reservation
+│   │   └── venueController.js        # Venues listing
 │   ├── middleware/
-│   │   ├── adminAuth.js
-│   │   ├── auth.js
-│   │   └── errorHandler.js
+│   │   ├── adminAuth.js              # RBAC guard for role = 'admin'
+│   │   ├── auth.js                   # JWT Bearer token validator
+│   │   └── errorHandler.js           # Production error sanitizer
 │   ├── routes/
 │   │   ├── adminRoutes.js
 │   │   ├── authRoutes.js
@@ -293,10 +161,11 @@ ticket-booking-system/
 │   │   ├── seatRoutes.js
 │   │   └── venueRoutes.js
 │   └── services/
-│       ├── reservationCleanup.js
-│       └── ticketService.js
+│       ├── reservationCleanup.js     # 30-second automated seat release cron
+│       └── ticketService.js          # QR code generation & token cryptography
 └── frontend/
     ├── .env.example
+    ├── vercel.json                   # Vercel SPA routing configuration
     ├── index.html
     ├── package.json
     ├── package-lock.json
@@ -304,14 +173,9 @@ ticket-booking-system/
     ├── tailwind.config.js
     ├── vite.config.js
     ├── public/
-    │   └── images/
-    │       └── events/
-    │           ├── concert.jpg
-    │           ├── movie.jpg
-    │           ├── sports.jpg
-    │           └── collegefest.jpg
+    │   └── images/events/            # High-resolution licensed photography
     └── src/
-        ├── App.jsx
+        ├── App.jsx                   # Central route registry (Customer + Admin)
         ├── index.css
         ├── main.jsx
         ├── components/
@@ -319,12 +183,12 @@ ticket-booking-system/
         │   ├── EventCard.jsx
         │   ├── Footer.jsx
         │   ├── HeroCarousel.jsx
-        │   ├── Navbar.jsx
+        │   ├── Navbar.jsx            # City selector, search, role-based nav
         │   └── ProtectedRoute.jsx
         ├── context/
         │   └── AuthContext.jsx
         ├── layouts/
-        │   ├── AdminLayout.jsx
+        │   ├── AdminLayout.jsx       # Dark navy admin sidebar & role guard
         │   └── MainLayout.jsx
         ├── pages/
         │   ├── BookingConfirmationPage.jsx
@@ -345,13 +209,122 @@ ticket-booking-system/
         │       ├── AdminUsersPage.jsx
         │       └── AdminVenuesPage.jsx
         └── services/
-            └── api.js
+            └── api.js                # Centralized API fetch wrapper
 ```
 
 ---
 
-## Phase Roadmap
+## Setup & Running Instructions
 
-- **Phase 1 (Completed)**: Foundation, Database Integration, Express REST API, JWT Authentication, Customer Portal, Homepage, Event Discovery, Event Details, Profile.
-- **Phase 2 (Completed)**: Interactive Seat Map Selection, 5-minute atomic hold lock (`RESERVATION` & `RESERVATION_SEATS`), Checkout & Payment Simulator, Booking Confirmation, QR E-Tickets (`BOOKING` & `TICKET`), Customer My Bookings & Cancellation, Admin Dashboard, Event CRUD with auto-grid, Venues, Audits.
-- **Phase 3 (Upcoming)**: Real-time WebSockets for live seat synchronization, Email/SMS notifications, Advanced analytics and revenue reporting.
+### Prerequisites
+- **Node.js**: v18.0 or higher
+- **MySQL Server**: v8.0 or higher
+- **Git**
+
+### 1. Database Initialization
+```bash
+# Log in to MySQL CLI
+mysql -u root -p
+
+# Create database and source schemas
+CREATE DATABASE ticket_booking;
+USE ticket_booking;
+
+SOURCE schema.sql;
+SOURCE database/phase2_migration.sql;
+SOURCE database/seed_data.sql;
+```
+
+### 2. Backend Setup
+```bash
+cd backend
+
+# Create your .env file
+cp .env.example .env
+
+# Configure your database credentials in backend/.env:
+# PORT=5000
+# DB_HOST=127.0.0.1
+# DB_PORT=3306
+# DB_USER=root
+# DB_PASSWORD=your_mysql_password
+# DB_NAME=ticket_booking
+# JWT_SECRET=your_jwt_secret_key
+
+# Install dependencies
+npm install
+
+# Start backend server
+node server.js
+```
+The API listens at `http://localhost:5000`.
+
+### 3. Frontend Setup
+```bash
+cd frontend
+
+# Create frontend environment file
+cp .env.example .env
+
+# Install dependencies
+npm install
+
+# Start Vite development server
+npm run dev
+```
+Open your browser at `http://localhost:5173`.
+
+---
+
+## Default Seed Accounts
+
+| Account Type | Email Address | Password | Role | Access Permissions |
+| :--- | :--- | :--- | :--- | :--- |
+| **Customer** | `rahul@example.com` | `Password123!` | `customer` | Event browsing, seat selection, checkout, My Bookings, cancellation |
+| **Administrator** | `admin@tickethub.com` | `Admin123!` | `admin` | Full admin suite, live analytics, Event CRUD, Venue CRUD, audits |
+
+---
+
+## Automated Test Suites
+
+Execute the comprehensive automated test suites covering all 35 required scenarios:
+
+```bash
+# 1. Run Master Phase 3 Test Suite (35 tests covering Security, Auth, Concurrency, Gate Scanner, Admin)
+npm run test:phase3
+
+# 2. Run Phase 2 Test Suite (17 tests covering seat holds, payment simulation, cancellation)
+npm run test:phase2
+
+# 3. Run Phase 1 Test Suite (14 tests covering database connectivity, filters, JWT)
+npm run test:backend
+```
+
+**Grand Total:** **35 / 35 Passing** on the Master Phase 3 Suite (100% pass rate).
+
+---
+
+## Production Deployment Preparation
+
+The project is pre-configured for zero-friction cloud deployment:
+
+### Architecture
+- **Frontend**: [Vercel](https://vercel.com/) (Single Page Application with [`frontend/vercel.json`](frontend/vercel.json) rewrites)
+- **Backend**: [Railway](https://railway.app/) / [Render](https://render.com/) (Node.js runtime with `node server.js`)
+- **Database**: Managed MySQL 8.0 (Railway MySQL, Aiven, or PlanetScale)
+
+### Deployment Steps
+1. **Database**: Create a hosted MySQL 8 database, run `schema.sql`, `database/phase2_migration.sql`, and `database/seed_data.sql`.
+2. **Backend**:
+   - Connect repository to Railway/Render with root directory `backend/`.
+   - Set environment variables: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, `NODE_ENV=production`, `CLIENT_URL=https://your-frontend.vercel.app`.
+   - Start command: `node server.js`.
+3. **Frontend**:
+   - Connect repository to Vercel with root directory `frontend/`.
+   - Set environment variable: `VITE_API_URL=https://your-backend.railway.app/api`.
+   - Build command: `npm run build`; Output directory: `dist`.
+
+---
+
+## License & Academic Attribution
+Developed as an academic DBMS project under Peter Chen Notation and 3NF/BCNF relational modeling guidelines. All reference mockups and assets belong to their respective copyright holders.

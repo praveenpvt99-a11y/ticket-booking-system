@@ -303,14 +303,13 @@ const getAllBookings = async (req, res, next) => {
         p.payment_method,
         p.payment_status,
         p.transaction_reference,
-        COUNT(t.ticket_id) as ticket_count
+        (SELECT COUNT(*) FROM ticket t WHERE t.booking_id = b.booking_id) as ticket_count
       FROM booking b
       JOIN reservation r ON b.reservation_id = r.reservation_id
       JOIN user u ON r.user_id = u.user_id
       JOIN event e ON r.event_id = e.event_id
       JOIN venue v ON e.venue_id = v.venue_id
       LEFT JOIN payment p ON b.booking_id = p.booking_id AND p.payment_status = 'SUCCESS'
-      LEFT JOIN ticket t ON b.booking_id = t.booking_id
     `;
 
     const whereClauses = [];
@@ -336,7 +335,7 @@ const getAllBookings = async (req, res, next) => {
       sql += ' WHERE ' + whereClauses.join(' AND ');
     }
 
-    sql += ' GROUP BY b.booking_id ORDER BY b.booking_date DESC LIMIT 100';
+    sql += ' ORDER BY b.booking_date DESC LIMIT 100';
 
     const [rows] = await pool.query(sql, params);
 

@@ -1,13 +1,16 @@
 {
   "name": "tickethub-system",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "Professional Full-Stack Ticket Booking System (Academic DBMS Project)",
   "scripts": {
     "start:backend": "node backend/server.js",
     "dev:backend": "node --watch backend/server.js",
     "dev:frontend": "npm --prefix frontend run dev",
     "build:frontend": "npm --prefix frontend run build",
-    "test:backend": "node backend/test_suite.js"
+    "test:backend": "node backend/test_suite.js",
+    "test:phase2": "node backend/phase2_test_suite.js",
+    "test:phase3": "node backend/phase3_test_suite.js",
+    "test:all": "node backend/phase3_test_suite.js"
   },
   "keywords": [
     "ticket-booking",
@@ -15,7 +18,8 @@
     "express",
     "react",
     "vite",
-    "tailwind"
+    "tailwind",
+    "dbms-project"
   ],
   "author": "",
   "license": "ISC"
