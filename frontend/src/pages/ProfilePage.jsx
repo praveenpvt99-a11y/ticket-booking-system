@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   User, 
   Mail, 
@@ -11,9 +12,12 @@ import {
   ShieldCheck, 
   CheckCircle2, 
   AlertCircle,
-  Loader2
+  Loader2,
+  ArrowRight,
+  MapPin
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 
 const formatDisplayDate = (dateString) => {
   if (!dateString) return 'Active Member';
@@ -33,6 +37,32 @@ const ProfilePage = () => {
   const [phone, setPhone] = useState(user?.phone || '');
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
+
+  // Recent bookings state
+  const [recentBookings, setRecentBookings] = useState([]);
+  const [bookingsCount, setBookingsCount] = useState({ upcoming: 0, past: 0, cancelled: 0 });
+  const [loadingBookings, setLoadingBookings] = useState(true);
+
+  useEffect(() => {
+    const fetchRecentBookings = async () => {
+      try {
+        setLoadingBookings(true);
+        const res = await api.bookings.getMyBookings();
+        if (res.success && res.data) {
+          setRecentBookings(res.data.all?.slice(0, 3) || []);
+          if (res.data.counts) {
+            setBookingsCount(res.data.counts);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load recent bookings for profile:', err);
+      } finally {
+        setLoadingBookings(false);
+      }
+    };
+
+    fetchRecentBookings();
+  }, []);
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -253,29 +283,106 @@ const ProfilePage = () => {
 
       </div>
 
-      {/* Booking History (Phase 2 Preview) */}
+      {/* Recent Bookings Summary Section */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-          <div className="flex items-center space-x-2">
-            <Ticket className="w-5 h-5 text-brand-600" />
-            <h3 className="font-bold text-lg text-navy-900">My Bookings</h3>
-          </div>
-          <span className="text-xs bg-brand-50 text-brand-700 border border-brand-200 font-bold px-2.5 py-1 rounded-full">
-            Phase 2 Feature
-          </span>
-        </div>
-
-        <div className="p-8 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto text-brand-600">
-            <Clock className="w-7 h-7" />
-          </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h4 className="font-bold text-navy-900 text-base">Booking History Activates in Phase 2</h4>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              In Phase 2, this section will track your active 5-minute temporary holds, confirmed reservations, and printable e-tickets with verifiable QR codes directly synced with the <code className="font-mono text-brand-600">BOOKING</code> and <code className="font-mono text-brand-600">TICKET</code> relational tables.
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="space-y-1">
+            <div className="flex items-center space-x-2">
+              <Ticket className="w-5 h-5 text-brand-600" />
+              <h3 className="font-bold text-lg text-navy-900">Recent Bookings</h3>
+              <span className="text-xs bg-brand-50 text-brand-700 border border-brand-200 font-bold px-2 py-0.5 rounded-full">
+                {bookingsCount.upcoming} Upcoming
+              </span>
+            </div>
+            <p className="text-xs text-slate-400">
+              Synced live with the BOOKING, RESERVATION and TICKET database entities
             </p>
           </div>
+
+          <Link
+            to="/my-bookings"
+            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-bold transition-colors w-fit"
+          >
+            <span>View All in My Bookings</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
+
+        {loadingBookings ? (
+          <div className="py-10 text-center space-y-2">
+            <Loader2 className="w-6 h-6 text-brand-600 animate-spin mx-auto" />
+            <p className="text-xs text-slate-400 font-medium">Loading your booking history...</p>
+          </div>
+        ) : recentBookings.length > 0 ? (
+          <div className="space-y-3">
+            {recentBookings.map((b) => {
+              const seatsStr = (b.seats || []).map(s => s.seat_number).join(', ');
+              const isConfirmed = b.booking_status === 'CONFIRMED';
+
+              return (
+                <div
+                  key={b.booking_id}
+                  className="p-4 rounded-2xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="flex items-center space-x-3.5">
+                    <div className="w-12 h-12 rounded-xl bg-slate-200 overflow-hidden flex-shrink-0">
+                      <img
+                        src={b.image_url || '/images/events/concert.jpg'}
+                        alt={b.event_title}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { e.target.src = '/images/events/concert.jpg'; }}
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <h4 className="font-bold text-sm text-navy-900">{b.event_title}</h4>
+                        <span className={`text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
+                          isConfirmed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        }`}>
+                          {b.booking_status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pt-0.5">
+                        <span>{b.event_date}</span>
+                        <span>•</span>
+                        <span>Seats: <strong className="text-navy-900">{seatsStr || 'General'}</strong></span>
+                        <span>•</span>
+                        <span className="font-mono text-slate-400">THB{b.booking_id.toString().padStart(6, '0')}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end space-x-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+                    <span className="text-sm font-bold text-emerald-600">
+                      ₹{Math.round(b.total_amount)}
+                    </span>
+                    <Link
+                      to="/my-bookings"
+                      className="px-3 py-1.5 bg-white border border-slate-200 hover:border-brand-300 text-xs font-semibold text-slate-700 rounded-lg shadow-2xs hover:text-brand-600 transition-colors"
+                    >
+                      View Passes
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-8 text-center space-y-3 bg-slate-50/50 rounded-2xl border border-slate-100">
+            <Ticket className="w-8 h-8 text-slate-300 mx-auto -rotate-45" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-navy-900">No bookings found yet</p>
+              <p className="text-xs text-slate-500">Explore events and select seats to make your first reservation.</p>
+            </div>
+            <Link
+              to="/events"
+              className="inline-flex items-center space-x-1 text-xs font-bold text-brand-600 hover:underline pt-1"
+            >
+              <span>Explore Live Events</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        )}
       </div>
 
     </div>

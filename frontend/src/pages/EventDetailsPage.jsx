@@ -54,7 +54,6 @@ const EventDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('about');
-  const [showSeatPreviewModal, setShowSeatPreviewModal] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
@@ -407,53 +406,6 @@ const EventDetailsPage = () => {
         )}
 
       </div>
-
-      {/* Phase 2 Seat Selection Preview Modal */}
-      {showSeatPreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 text-center">
-            
-            <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto shadow-inner">
-              <Ticket className="w-8 h-8 -rotate-45" />
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">
-                Phase 1 Active • Phase 2 Preview
-              </span>
-              <h3 className="text-2xl font-bold text-navy-900">Seat Selection Coming Soon</h3>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                You selected <strong>"{event.title}"</strong> at <strong>{event.venue_name}</strong>.
-              </p>
-            </div>
-
-            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-left space-y-2 text-xs text-slate-600">
-              <p className="font-semibold text-navy-900">Phase 1 Implementation Complete:</p>
-              <div className="flex items-center space-x-1.5 text-emerald-600 font-medium">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                <span>Live Event, Venue & Price Data connected to MySQL</span>
-              </div>
-              <div className="flex items-center space-x-1.5 text-emerald-600 font-medium">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                <span>JWT Authentication & Customer Profile ready</span>
-              </div>
-              <div className="pt-2 border-t border-slate-200 text-slate-500">
-                <strong>Phase 2 Upcoming:</strong> Interactive 2D Seat Matrix, 5-minute temporary hold locking, checkout summary, and mock payment gateway.
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <button
-                onClick={() => setShowSeatPreviewModal(false)}
-                className="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm shadow-md shadow-brand-600/20 transition-colors"
-              >
-                Got It
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );
